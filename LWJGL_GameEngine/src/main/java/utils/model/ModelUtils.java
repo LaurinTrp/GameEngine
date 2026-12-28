@@ -162,8 +162,8 @@ public class ModelUtils {
 			}
 		}
 		if(meshCount == 0) {
-			PointerBuffer children = node.mChildren();
-			while(children.hasRemaining()) {
+			PointerBuffer children = node.mChildren(); // null for leaf nodes
+			while(children != null && children.hasRemaining()) {
 				return getMeshParentNode(AINode.create(children.get()), aiMesh, entry);
 			}
 		}

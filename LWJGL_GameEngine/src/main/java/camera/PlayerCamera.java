@@ -17,7 +17,8 @@ public class PlayerCamera extends Camera {
 	
 	public PlayerCamera(Player player, AIScene scene) {
 		super(player);
-		cameraMode = CameraMode.POV_CAMERA;
+		// Start in third person so the player model is visible; V toggles first person (POV_CAMERA).
+		cameraMode = CameraMode.PLAYER_CAMERA;
 		
 		this.scene = scene;
 		
@@ -52,8 +53,8 @@ public class PlayerCamera extends Camera {
 		if(node.mName().dataString().strip().startsWith(camera.mName().dataString().strip())) {
 			return node;
 		} else {
-			PointerBuffer children = node.mChildren();
-			while(children.hasRemaining()) {
+			PointerBuffer children = node.mChildren(); // null for leaf nodes
+			while(children != null && children.hasRemaining()) {
 				return getCameraNode(AINode.create(children.get()), camera);
 			}
 		}

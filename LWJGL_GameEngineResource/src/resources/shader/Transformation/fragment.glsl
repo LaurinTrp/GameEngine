@@ -1,6 +1,6 @@
 // Transformation
 
-#version 430 core
+#version 410 core
 
 uniform sampler2D tex;
 

@@ -1,6 +1,6 @@
 // Multitexture Terrain
 
-#version 430 core
+#version 410 core
 
 //uniform sampler2D blendMap;
 //uniform sampler2D backgroundTexture;

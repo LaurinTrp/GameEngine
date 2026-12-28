@@ -78,7 +78,7 @@ public class Framebuffer implements IFramebuffer {
 	public void initRbo() {
 		rbo = glGenRenderbuffers();
 		bindRbo();
-		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, Engine_Main.windowWidth, Engine_Main.windowHeight);
+		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, Engine_Main.framebufferWidth, Engine_Main.framebufferHeight);
 		unbindRbo();
 	}
 
@@ -142,7 +142,7 @@ public class Framebuffer implements IFramebuffer {
 		texture = glGenTextures();
 		glBindTexture(GL_TEXTURE_2D, texture);
 
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, Engine_Main.windowWidth, Engine_Main.windowHeight, 0, GL_RGB,
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, Engine_Main.framebufferWidth, Engine_Main.framebufferHeight, 0, GL_RGB,
 				GL_UNSIGNED_BYTE, NULL);
 
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -256,7 +256,7 @@ public class Framebuffer implements IFramebuffer {
 				{
 
 					glUniform2fv(uniformScreenSize,
-							new Vec2(Engine_Main.windowWidth, Engine_Main.windowHeight).toFA_());
+							new Vec2(Engine_Main.framebufferWidth, Engine_Main.framebufferHeight).toFA_());
 
 					glDrawArrays(GL_TRIANGLES, 0, 6);
 				}

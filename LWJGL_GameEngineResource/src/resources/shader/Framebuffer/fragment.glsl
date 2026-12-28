@@ -1,4 +1,4 @@
-#version 430 core
+#version 410 core
 
 uniform sampler2D tex;
 
@@ -10,8 +10,8 @@ out vec4 fragColor;
 uniform vec2 screenSize;
 
 void main() {
-	const float offset_x = 1.0 / screenSize.x;
-	const float offset_y = 1.0 / screenSize.y;
+	float offset_x = 1.0 / screenSize.x;
+	float offset_y = 1.0 / screenSize.y;
 	vec2
 	offsets[9] = vec2[](
 			vec2(-offset_x, offset_y), // top-left

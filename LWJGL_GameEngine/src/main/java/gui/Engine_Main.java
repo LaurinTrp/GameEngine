@@ -9,6 +9,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_RED_BITS;
 import static org.lwjgl.glfw.GLFW.GLFW_REFRESH_RATE;
 import static org.lwjgl.glfw.GLFW.glfwDefaultWindowHints;
 import static org.lwjgl.glfw.GLFW.glfwDestroyWindow;
+import static org.lwjgl.glfw.GLFW.glfwGetFramebufferSize;
 import static org.lwjgl.glfw.GLFW.glfwGetMonitors;
 import static org.lwjgl.glfw.GLFW.glfwGetVideoMode;
 import static org.lwjgl.glfw.GLFW.glfwInit;
@@ -50,6 +51,8 @@ public class Engine_Main extends LWJGUIApplication {
 
 	public static float x, y;
 	public static int windowWidth = 800, windowHeight = 800;
+	/** Window size in pixels. Larger than windowWidth/windowHeight on HiDPI (Retina) screens. */
+	public static int framebufferWidth = 800, framebufferHeight = 800;
 
 	public static MouseInputs mouseHandler;
 	
@@ -108,6 +111,11 @@ public class Engine_Main extends LWJGUIApplication {
 		windowWidth = mode.width();
 		windowHeight = mode.height();
 		window = LWJGUIUtil.createOpenGLCoreWindow("Game", windowWidth, windowHeight, true, false);
+
+		int[] fbWidth = { 0 }, fbHeight = { 0 };
+		glfwGetFramebufferSize(window, fbWidth, fbHeight);
+		framebufferWidth = fbWidth[0];
+		framebufferHeight = fbHeight[0];
 
 		lwjguiWindow = LWJGUI.initialize(window);
 		lwjguiWindow.setResizible(false);

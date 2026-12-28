@@ -154,9 +154,13 @@ public class Renderer implements lwjgui.gl.Renderer {
 	/**
 	 * Main render method
 	 */
+	private int debugFrame = 0; // TEMP-DEBUG-DUMP
 	@Override
 	public void render(Context context) {
-		
+
+		// OpenGLPane sets the viewport in window points; the FBOs and the screen are in pixels (2x on Retina).
+		glViewport(0, 0, Engine_Main.framebufferWidth, Engine_Main.framebufferHeight);
+
 		framebuffer.render();
 		objectPickBuffer.render();
 		
@@ -178,6 +182,23 @@ public class Renderer implements lwjgui.gl.Renderer {
 
 		objectPickBuffer.renderColorAttachments();
 		framebuffer.renderColorAttachments();
+		// TEMP-DEBUG-DUMP-START
+		if (++debugFrame == 300) {
+			int w = Engine_Main.framebufferWidth, h = Engine_Main.framebufferHeight;
+			java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(w * h * 3);
+			framebuffer.bindFbo();
+			glPixelStorei(GL_PACK_ALIGNMENT, 1);
+			glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px);
+			framebuffer.unbindFbo();
+			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+				int i = ((h - 1 - y) * w + x) * 3;
+				img.setRGB(x, y, ((px.get(i) & 0xFF) << 16) | ((px.get(i + 1) & 0xFF) << 8) | (px.get(i + 2) & 0xFF));
+			}
+			try { javax.imageio.ImageIO.write(img, "png", new java.io.File(System.getProperty("debug.dump"))); System.out.println("DEBUG DUMP WRITTEN " + w + "x" + h); }
+			catch (Exception e) { e.printStackTrace(); }
+		}
+		// TEMP-DEBUG-DUMP-END
 		
 		framebuffer.unbindFbo();
 		objectPickBuffer.unbindFbo();

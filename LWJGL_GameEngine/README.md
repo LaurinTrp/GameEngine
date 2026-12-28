@@ -2,7 +2,7 @@
 
 Small 3D game / engine sandbox built with [LWJGL](https://www.lwjgl.org/) and OpenGL.
 
-Bundled natives are for **Linux (x86_64)**. The project is set up as an **Eclipse** Java project (no Maven/Gradle build for the game itself).
+Bundled natives are for **Linux (x86_64)**. The project is set up as an **Eclipse** Java project. It can also be built with Maven from the parent repository (`./mvnw compile exec:exec`; see the root `README.md`), which fetches natives for the current OS.
 
 ## Requirements
 

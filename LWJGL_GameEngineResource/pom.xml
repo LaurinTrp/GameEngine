@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.laurintrp.gameengine</groupId>
+        <artifactId>gameengine-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>gameengine-resources</artifactId>
+    <name>LWJGL_GameEngineResource</name>
+    <description>Models, shaders, textures, audio and ResourceLoader.</description>
+
+    <dependencies>
+        <dependency><groupId>org.lwjgl</groupId><artifactId>lwjgl</artifactId></dependency>
+        <dependency><groupId>commons-io</groupId><artifactId>commons-io</artifactId></dependency>
+    </dependencies>
+
+    <build>
+        <sourceDirectory>src</sourceDirectory>
+        <resources>
+            <resource>
+                <directory>src</directory>
+                <excludes>
+                    <exclude>**/*.java</exclude>
+                    <exclude>**/.gitignore</exclude>
+                    <!-- Authoring files and archives: never loaded at runtime -->
+                    <exclude>**/*.blend</exclude>
+                    <exclude>**/*.blend1</exclude>
+                    <exclude>**/*.zip</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
+</project>
