@@ -154,7 +154,9 @@ public class Renderer implements lwjgui.gl.Renderer {
 	/**
 	 * Main render method
 	 */
-	private int debugFrame = 0; // TEMP-DEBUG-DUMP
+	private boolean showScenery = true;
+	private boolean sceneryKeyReady = true;
+
 	@Override
 	public void render(Context context) {
 
@@ -166,8 +168,19 @@ public class Renderer implements lwjgui.gl.Renderer {
 		
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 		
+		toggleScenery();
+
+		// Move the player first, then the camera, then draw: otherwise the player is drawn
+		// one step ahead of the camera and jumps on screen when it starts/stops moving.
+		updatePlayer();
+		if (player.getPosition() != null) { // null until the player's first render initializes it
+			camera.update();
+		}
+
 //		sun.update();
-		skybox.render();
+		if (showScenery) {
+			skybox.render();
+		}
 		
 		glEnable(GL_DEPTH_TEST);
 		
@@ -176,69 +189,71 @@ public class Renderer implements lwjgui.gl.Renderer {
 		renderModels();
 //
 //		camera.setFocusPoint(new Vec3(player.getFocusPoint()));
-		camera.update();
 
 		glDisable(GL_DEPTH_TEST);
 
 		objectPickBuffer.renderColorAttachments();
 		framebuffer.renderColorAttachments();
-		// TEMP-DEBUG-DUMP-START
-		if (++debugFrame == 300) {
-			int w = Engine_Main.framebufferWidth, h = Engine_Main.framebufferHeight;
-			java.nio.ByteBuffer px = org.lwjgl.BufferUtils.createByteBuffer(w * h * 3);
-			framebuffer.bindFbo();
-			glPixelStorei(GL_PACK_ALIGNMENT, 1);
-			glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px);
-			framebuffer.unbindFbo();
-			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
-			for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-				int i = ((h - 1 - y) * w + x) * 3;
-				img.setRGB(x, y, ((px.get(i) & 0xFF) << 16) | ((px.get(i + 1) & 0xFF) << 8) | (px.get(i + 2) & 0xFF));
-			}
-			try { javax.imageio.ImageIO.write(img, "png", new java.io.File(System.getProperty("debug.dump"))); System.out.println("DEBUG DUMP WRITTEN " + w + "x" + h); }
-			catch (Exception e) { e.printStackTrace(); }
-		}
-		// TEMP-DEBUG-DUMP-END
 		
 		framebuffer.unbindFbo();
 		objectPickBuffer.unbindFbo();
 	}
 
-	public void renderModels() {
+	/** H toggles everything except the player, e.g. to inspect the player model. */
+	private void toggleScenery() {
+		if (Engine_Main.keyHandler.isPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_H) && sceneryKeyReady) {
+			showScenery = !showScenery;
+			sceneryKeyReady = false;
+		}
+		sceneryKeyReady = Engine_Main.keyHandler.isReleased(org.lwjgl.glfw.GLFW.GLFW_KEY_H);
+	}
 
-		glEnable(GL_CULL_FACE);
-		
-		cube.render();
-//		test.render();
-
-//		terrainModel.render();
-		lightSourcePass.render();
-
-//		System.out.println("PLAYER POSITION: " + ((Player)player).getPosition());
-
+	/** Player movement, terrain re-centring and gravity; runs once per frame before the camera update. */
+	private void updatePlayer() {
 		if (player.checkMovement()) {
 			Vec2 playerPosXZ = new Vec2(player.getPlayerPosXZ());
 			terrainModel.updateHeightMap(playerPosXZ.x, playerPosXZ.y);
 			player.move();
 			terrainModel.translate(new Vec3(playerPosXZ.x, 0, playerPosXZ.y));
 		}
-		
-		terrainModel.render();
 		player.gravity(terrainModel);
+	}
+
+	public void renderModels() {
+
+		glEnable(GL_CULL_FACE);
+
+		if (showScenery) {
+			cube.render();
+		}
+//		test.render();
+
+//		terrainModel.render();
+		if (showScenery) {
+			lightSourcePass.render();
+		}
+
+//		System.out.println("PLAYER POSITION: " + ((Player)player).getPosition());
+
+		if (showScenery) {
+			terrainModel.render();
+		}
 		player.render();
-		
+
 //		meshCube.render();
-		
-		cottage.render();
+
+		if (showScenery) {
+			cottage.render();
+		}
 //		tree_1.render();
-		
+
 		glDisable(GL_CULL_FACE);
-		
-		compass.render();
-		
-		debugRenderer.render();
-		
-		forest.render();
+
+		if (showScenery) {
+			compass.render();
+			debugRenderer.render();
+			forest.render();
+		}
 	}
 
 	/**

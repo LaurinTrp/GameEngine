@@ -29,6 +29,7 @@ import glm.vec._3.Vec3;
 import glm.vec._4.Vec4;
 import main.java.data.Material;
 import main.java.gui.Engine_Main;
+import main.java.model.animation.SkeletalAnimation;
 import main.java.model.objects.Mesh;
 import main.java.render.Renderer;
 import main.java.render.passes.framebuffers.IFramebuffer;
@@ -56,6 +57,10 @@ public abstract class AssimpModel implements IRenderObject {
 
 	protected float[] minmax = new float[6];
 	protected float[] startMinmax = new float[6];
+
+	/** Whether skinned meshes play their animation (true) or show the rest pose (false). */
+	protected boolean animate = true;
+	private final long animationStart = System.nanoTime();
 
 	public AssimpModel(AIScene scene, Mat4[] matrices) {
 		if (scene == null) {
@@ -145,6 +150,25 @@ public abstract class AssimpModel implements IRenderObject {
 		ModelUtils.createUniform(program, uniforms, "bufferID");
 
 		ModelUtils.createUniform(program, uniforms, "colorID");
+
+		ModelUtils.createUniform(program, uniforms, "useBones");
+		ModelUtils.createUniform(program, uniforms, "boneMatrices");
+	}
+
+	/** Uploads the mesh's current bone matrices, or turns skinning off for meshes without a skeleton. */
+	private void uploadSkeleton(Mesh mesh, double seconds) {
+		SkeletalAnimation skeleton = mesh.getSkeleton();
+		if (skeleton == null) {
+			glUniform1i(uniforms.get("useBones"), 0);
+			return;
+		}
+		skeleton.update(seconds, animate);
+		glUniform1i(uniforms.get("useBones"), 1);
+		glUniformMatrix4fv(uniforms.get("boneMatrices"), false, skeleton.getBoneMatrixData());
+	}
+
+	public AIScene getScene() {
+		return scene;
 	}
 
 	private void uploadMatrixes(Mat4 meshMatrix) {
@@ -184,9 +208,11 @@ public abstract class AssimpModel implements IRenderObject {
 			glActiveTexture(GL_TEXTURE0 + 0);
 			glBindTexture(GL_TEXTURE_2D, material.getTexture());
 		}
+		double seconds = (System.nanoTime() - animationStart) / 1e9;
 		for (Mesh mesh : meshes) {
 			glBindVertexArray(mesh.vao);
 
+			uploadSkeleton(mesh, seconds);
 			uploadLighting();
 			glUniform3fv(uniforms.get("colorID"),
 					new Vec3(ModelUtils.getObjectIdAsColor(mesh.getId())).div(255f).toFa_());

@@ -55,6 +55,7 @@ public class Player extends AssimpModel {
 
 	private SoundListener soundListener;
 
+
 	static {
 		scene = AssimpModelLoader.loadStaticFromResource("Collada", "model.dae");
 	}
@@ -81,6 +82,8 @@ public class Player extends AssimpModel {
 		} else {
 			render = true;
 		}
+
+		animate = hasMoved; // walk cycle while moving, rest pose when standing
 
 		updateMeshMatrices();
 		super.render();

@@ -9,8 +9,10 @@ import static org.lwjgl.opengl.GL15.glBufferData;
 import static org.lwjgl.opengl.GL15.glGenBuffers;
 import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
 import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
+import static org.lwjgl.opengl.GL11.GL_INT;
 import static org.lwjgl.opengl.GL30.glBindVertexArray;
 import static org.lwjgl.opengl.GL30.glGenVertexArrays;
+import static org.lwjgl.opengl.GL30.glVertexAttribIPointer;
 
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
@@ -27,6 +29,7 @@ import org.lwjgl.assimp.AIVector3D;
 import glm.mat._4.Mat4;
 import glm.vec._3.Vec3;
 import main.java.model.AssimpModel;
+import main.java.model.animation.SkeletalAnimation;
 import main.java.render.Renderer;
 import main.java.render.utils.BoundingBox;
 import main.java.utils.model.ModelUtils;
@@ -57,6 +60,9 @@ public class Mesh {
 	
 	private BoundingBox boundingBox;
 
+	/** Null unless the mesh has bones and its scene has an animation. */
+	private SkeletalAnimation skeleton;
+
 	public Mesh(AssimpModel model, AIMesh aiMesh, Mat4 modelMatrix) {
 		this.model = model;
 		this.modelMatrix = modelMatrix;
@@ -79,7 +85,8 @@ public class Mesh {
 		processFaces();
 		
 		processAABB();
-		
+		processSkeleton();
+
 		this.name = aiMesh.mName().dataString();
 
 		elements = indices.length;
@@ -151,6 +158,15 @@ public class Mesh {
 		boundingBox = new BoundingBox(minVector, maxVector, modelMatrix);
 	}
 
+	private void processSkeleton() {
+		if (model == null || model.getScene() == null) {
+			return;
+		}
+		if (aiMesh.mNumBones() > 0 && model.getScene().mNumAnimations() > 0) {
+			skeleton = new SkeletalAnimation(model.getScene(), aiMesh, 0);
+		}
+	}
+
 	protected void bindData() {
 		vao = glGenVertexArrays();
 		glBindVertexArray(vao);
@@ -177,6 +193,22 @@ public class Mesh {
 		glBufferData(GL_ARRAY_BUFFER, normals, GL_STATIC_DRAW);
 		glEnableVertexAttribArray(2);
 		glVertexAttribPointer(2, 3, GL_FLOAT, false, 3 * 4, 0);
+
+		if (skeleton != null) {
+			int n = SkeletalAnimation.BONES_PER_VERTEX;
+
+			int vboBoneIds = glGenBuffers();
+			glBindBuffer(GL_ARRAY_BUFFER, vboBoneIds);
+			glBufferData(GL_ARRAY_BUFFER, skeleton.getVertexBoneIds(), GL_STATIC_DRAW);
+			glEnableVertexAttribArray(3);
+			glVertexAttribIPointer(3, n, GL_INT, n * 4, 0); // ivec4 boneIds
+
+			int vboWeights = glGenBuffers();
+			glBindBuffer(GL_ARRAY_BUFFER, vboWeights);
+			glBufferData(GL_ARRAY_BUFFER, skeleton.getVertexWeights(), GL_STATIC_DRAW);
+			glEnableVertexAttribArray(4);
+			glVertexAttribPointer(4, n, GL_FLOAT, false, n * 4, 0); // vec4 weights
+		}
 
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
 		glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices, GL_STATIC_DRAW);
@@ -212,5 +244,9 @@ public class Mesh {
 	
 	public BoundingBox getBoundingBox() {
 		return boundingBox;
+	}
+
+	public SkeletalAnimation getSkeleton() {
+		return skeleton;
 	}
 }
