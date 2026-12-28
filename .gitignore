@@ -1,0 +1,18 @@
+# Build output
+**/bin/
+**/target/
+**/build/
+**/.gradle/
+
+# Engine runtime files
+**/imageOutputs/
+**/crashLogs/
+**/cache/
+
+# IDE
+**/.idea/
+**/.metadata/
+
+# OS
+.DS_Store
+Thumbs.db
