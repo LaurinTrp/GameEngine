@@ -49,7 +49,11 @@ public class Renderer implements lwjgui.gl.Renderer {
 	public static ModelObserver modelObserver;
 
 	public static IFramebuffer framebuffer;
-	public static IFramebuffer objectPickBuffer;
+	public static ObjectPickBuffer objectPickBuffer;
+
+	/** B toggles bounding boxes of all meshes; otherwise only the selected mesh shows one. */
+	public static boolean showBoundingBoxes = false;
+	private boolean boundingBoxKeyReady = true;
 	public IFramebuffer depthBuffer;
 
 	private IRenderObject lightSourcePass;
@@ -206,6 +210,12 @@ public class Renderer implements lwjgui.gl.Renderer {
 			sceneryKeyReady = false;
 		}
 		sceneryKeyReady = Engine_Main.keyHandler.isReleased(org.lwjgl.glfw.GLFW.GLFW_KEY_H);
+
+		if (Engine_Main.keyHandler.isPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_B) && boundingBoxKeyReady) {
+			showBoundingBoxes = !showBoundingBoxes;
+			boundingBoxKeyReady = false;
+		}
+		boundingBoxKeyReady = Engine_Main.keyHandler.isReleased(org.lwjgl.glfw.GLFW.GLFW_KEY_B);
 	}
 
 	/** Player movement, terrain re-centring and gravity; runs once per frame before the camera update. */

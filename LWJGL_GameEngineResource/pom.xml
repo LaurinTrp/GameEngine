@@ -31,6 +31,11 @@
                     <exclude>**/*.blend</exclude>
                     <exclude>**/*.blend1</exclude>
                     <exclude>**/*.zip</exclude>
+                    <!-- Forest variants the code never loads (only models/forest/demo.dae is used); ~470 MB -->
+                    <exclude>resources/models/forest/demo.obj</exclude>
+                    <exclude>resources/models/forest/demo.fbx</exclude>
+                    <exclude>resources/models/forest/demo1.dae</exclude>
+                    <exclude>resources/models/forest/forest.dae</exclude>
                 </excludes>
             </resource>
         </resources>

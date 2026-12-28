@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.joml.Vector3f;
 import org.lwjgl.assimp.AIAABB;
 import org.lwjgl.assimp.AIFace;
 import org.lwjgl.assimp.AIMesh;
@@ -59,6 +60,8 @@ public class Mesh {
 	private String name;
 	
 	private BoundingBox boundingBox;
+
+	private Vector3f localMin, localMax;
 
 	/** Null unless the mesh has bones and its scene has an animation. */
 	private SkeletalAnimation skeleton;
@@ -154,8 +157,19 @@ public class Mesh {
 		AIAABB aabb = AIAABB.create(aiMesh.mAABB().address());
 		Vec3 minVector = ModelUtils.assimpVec3ToVec3(aabb.mMin());
 		Vec3 maxVector = ModelUtils.assimpVec3ToVec3(aabb.mMax());
-		
+		localMin = new Vector3f(minVector.x, minVector.y, minVector.z);
+		localMax = new Vector3f(maxVector.x, maxVector.y, maxVector.z);
+
 		boundingBox = new BoundingBox(minVector, maxVector, modelMatrix);
+	}
+
+	/** Axis-aligned bounds of the vertices in mesh space (rest pose for skinned meshes). */
+	public Vector3f getLocalMin() {
+		return localMin;
+	}
+
+	public Vector3f getLocalMax() {
+		return localMax;
 	}
 
 	private void processSkeleton() {

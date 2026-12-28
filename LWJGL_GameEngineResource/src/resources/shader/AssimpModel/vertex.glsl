@@ -35,6 +35,8 @@ void main()
     vec4 worldPos = modelMatrix * boneTransform * vec4(position, 1.0);
     gl_Position = projectionMatrix * viewMatrix * worldPos;
     fragPos = worldPos;
-    normal = mat4(transpose(inverse(modelMatrix * boneTransform))) * vec4(aNormal, 1.0);
+    // mat3 instead of transpose(inverse(...)): same direction for rotation + uniform scale
+    // (all models here), without a 4x4 matrix inverse per vertex.
+    normal = vec4(normalize(mat3(modelMatrix * boneTransform) * aNormal), 0.0);
     uvCoord = vec4(texCoord, 0.0, 1.0);
 }

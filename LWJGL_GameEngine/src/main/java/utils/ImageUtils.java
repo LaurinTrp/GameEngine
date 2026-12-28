@@ -12,6 +12,8 @@ import static org.lwjgl.opengl.GL11.glBindTexture;
 import static org.lwjgl.opengl.GL11.glGenTextures;
 import static org.lwjgl.opengl.GL11.glTexImage2D;
 import static org.lwjgl.opengl.GL11.glTexParameteri;
+import static org.lwjgl.opengl.GL11.glPixelStorei;
+import static org.lwjgl.opengl.GL11.GL_UNPACK_ALIGNMENT;
 import static org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL30.GL_R8;
 
@@ -19,6 +21,8 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.awt.image.WritableRaster;
 import java.nio.ByteBuffer;
+
+import org.lwjgl.BufferUtils;
 
 public class ImageUtils {
 
@@ -66,6 +70,32 @@ public class ImageUtils {
 		ByteBuffer buffer = imageToByteBuffer(image);
 	    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, buffer);
 	    glBindTexture(GL_TEXTURE_2D, 0);
+	}
+
+	/**
+	 * Like {@link #updateTextureWithGrayImage(int, BufferedImage)}, but reuses the given direct
+	 * buffer (allocated when null or too small) instead of allocating one per call. Returns the
+	 * buffer to pass next time.
+	 * <p>
+	 * Uses glTexImage2D rather than glTexSubImage2D on purpose: it lets the driver hand out new
+	 * storage, while glTexSubImage2D waits for the GPU to finish reading the previous frame's texture.
+	 */
+	public static ByteBuffer updateGrayTexture(int id, BufferedImage image, ByteBuffer buffer) {
+		int width = image.getWidth();
+		int height = image.getHeight();
+		byte[] imageData = ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
+		if (buffer == null || buffer.capacity() < imageData.length) {
+			buffer = BufferUtils.createByteBuffer(imageData.length);
+		}
+		buffer.clear();
+		buffer.put(imageData).flip();
+
+		glBindTexture(GL_TEXTURE_2D, id);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, buffer);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+		glBindTexture(GL_TEXTURE_2D, 0);
+		return buffer;
 	}
 
 	public static ByteBuffer imageToByteBuffer(BufferedImage image) {

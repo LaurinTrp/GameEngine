@@ -241,12 +241,20 @@ public class ObjectPickBuffer implements IFramebuffer {
 			return;
 		}
 
-		{
+		if (isPickPending()) {
 			bindFbo();
 			glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 			unbindFbo();
 		}
+	}
+
+	/**
+	 * True in the frame where a click will be resolved. Models only draw into this buffer
+	 * then, instead of every frame.
+	 */
+	public boolean isPickPending() {
+		return clickReady && PaneObserver.gamePane != null && PaneObserver.gamePane.isClicked();
 	}
 
 	/**

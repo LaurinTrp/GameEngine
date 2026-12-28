@@ -19,6 +19,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.joml.FrustumIntersection;
+import org.joml.Matrix4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.AIMesh;
 import org.lwjgl.assimp.AINode;
@@ -61,6 +63,12 @@ public abstract class AssimpModel implements IRenderObject {
 	/** Whether skinned meshes play their animation (true) or show the rest pose (false). */
 	protected boolean animate = true;
 	private final long animationStart = System.nanoTime();
+
+	/** Per mesh instance (mesh * instances + instance): inside the camera frustum this frame. */
+	private boolean[] visible;
+	private final FrustumIntersection frustum = new FrustumIntersection();
+	private final Matrix4f cullingMatrix = new Matrix4f();
+	private final Matrix4f cullingModel = new Matrix4f();
 
 	public AssimpModel(AIScene scene, Mat4[] matrices) {
 		if (scene == null) {
@@ -156,13 +164,12 @@ public abstract class AssimpModel implements IRenderObject {
 	}
 
 	/** Uploads the mesh's current bone matrices, or turns skinning off for meshes without a skeleton. */
-	private void uploadSkeleton(Mesh mesh, double seconds) {
+	private void uploadSkeleton(Mesh mesh) {
 		SkeletalAnimation skeleton = mesh.getSkeleton();
 		if (skeleton == null) {
 			glUniform1i(uniforms.get("useBones"), 0);
 			return;
 		}
-		skeleton.update(seconds, animate);
 		glUniform1i(uniforms.get("useBones"), 1);
 		glUniformMatrix4fv(uniforms.get("boneMatrices"), false, skeleton.getBoneMatrixData());
 	}
@@ -171,10 +178,10 @@ public abstract class AssimpModel implements IRenderObject {
 		return scene;
 	}
 
-	private void uploadMatrixes(Mat4 meshMatrix) {
-		glUniformMatrix4fv(uniforms.get("viewMatrix"), false, Renderer.camera.getView().toFa_());
-		glUniformMatrix4fv(uniforms.get("projectionMatrix"), false, Renderer.camera.getProjectionMatrix().toFa_());
-		glUniformMatrix4fv(uniforms.get("modelMatrix"), false, meshMatrix.toFa_());
+	/** Camera uniforms are the same for every mesh, so they are uploaded once per model and frame. */
+	private void uploadCameraMatrices(float[] view, float[] projection) {
+		glUniformMatrix4fv(uniforms.get("viewMatrix"), false, view);
+		glUniformMatrix4fv(uniforms.get("projectionMatrix"), false, projection);
 		glUniform4fv(uniforms.get("cameraPos"), new Vec4(Renderer.camera.getCameraPosition(), 1.0f).toFA_());
 	}
 
@@ -203,55 +210,110 @@ public abstract class AssimpModel implements IRenderObject {
 		if (!render) {
 			return;
 		}
+		float[] view = Renderer.camera.getView().toFa_();
+		float[] projection = Renderer.camera.getProjectionMatrix().toFa_();
+
 		glUseProgram(program.getProgramID());
 		if (material != null) {
 			glActiveTexture(GL_TEXTURE0 + 0);
 			glBindTexture(GL_TEXTURE_2D, material.getTexture());
 		}
+		uploadCameraMatrices(view, projection);
+		uploadLighting();
+
+		updateVisibility(view, projection);
+
 		double seconds = (System.nanoTime() - animationStart) / 1e9;
 		for (Mesh mesh : meshes) {
-			glBindVertexArray(mesh.vao);
-
-			uploadSkeleton(mesh, seconds);
-			uploadLighting();
-			glUniform3fv(uniforms.get("colorID"),
-					new Vec3(ModelUtils.getObjectIdAsColor(mesh.getId())).div(255f).toFa_());
-			for (int i = 0; i < modelMatrices.length; i++) {
-				uploadMatrixes(meshMatrices.get(mesh)[i]);
-				{
-					renderToObjectPickBuffer(mesh);
-					renderToFramebuffer(mesh);
-				}
+			if (mesh.getSkeleton() != null) {
+				mesh.getSkeleton().update(seconds, animate);
 			}
-
-			glBindVertexArray(0);
 		}
-		glUseProgram(0);
-		
-		for (Mesh mesh : meshes) {
-			mesh.getBoundingBox().render();
+
+		// Each pass binds its framebuffer once for all meshes: switching per mesh is very slow,
+		// especially on macOS where every switch can start a new Metal render pass.
+		if (Renderer.objectPickBuffer.isPickPending()) {
+			glUniform1i(uniforms.get("bufferID"), IFramebuffer.objectPickBufferID);
+			Renderer.objectPickBuffer.bindFbo();
+			drawMeshes(true);
+			Renderer.objectPickBuffer.unbindFbo();
 		}
-	}
 
-	private void renderToObjectPickBuffer(Mesh mesh) {
-		glUniform1i(uniforms.get("bufferID"), IFramebuffer.objectPickBufferID);
-		Renderer.objectPickBuffer.bindFbo();
-
-		glDrawElements(GL_TRIANGLES, mesh.elements, GL_UNSIGNED_INT, 0);
-
-		Renderer.objectPickBuffer.unbindFbo();
-	}
-
-	private void renderToFramebuffer(Mesh mesh) {
 		glUniform1i(uniforms.get("bufferID"), IFramebuffer.framebufferID);
 		renderProcessBegin();
 		Renderer.framebuffer.bindFbo();
-
-		glUniform1i(uniforms.get("selected"), mesh.isSelected() ? 1 : 0);
-		glDrawElements(GL_TRIANGLES, mesh.elements, GL_UNSIGNED_INT, 0);
-
+		drawMeshes(false);
 		Renderer.framebuffer.unbindFbo();
 		renderProcessEnd();
+
+		glUseProgram(0);
+
+		for (Mesh mesh : meshes) {
+			if (Renderer.showBoundingBoxes || mesh.isSelected()) {
+				mesh.getBoundingBox().render();
+			}
+		}
+	}
+
+	/** Draws every visible mesh instance into the currently bound framebuffer. */
+	private void drawMeshes(boolean pickPass) {
+		int instances = modelMatrices.length;
+		for (int m = 0; m < meshes.size(); m++) {
+			Mesh mesh = meshes.get(m);
+			if (!anyVisible(m * instances, instances)) {
+				continue;
+			}
+			glBindVertexArray(mesh.vao);
+			uploadSkeleton(mesh);
+			if (pickPass) {
+				glUniform3fv(uniforms.get("colorID"),
+						new Vec3(ModelUtils.getObjectIdAsColor(mesh.getId())).div(255f).toFa_());
+			} else {
+				glUniform1i(uniforms.get("selected"), mesh.isSelected() ? 1 : 0);
+			}
+			Mat4[] matrices = meshMatrices.get(mesh);
+			for (int i = 0; i < instances; i++) {
+				if (visible[m * instances + i]) {
+					glUniformMatrix4fv(uniforms.get("modelMatrix"), false, matrices[i].toFa_());
+					glDrawElements(GL_TRIANGLES, mesh.elements, GL_UNSIGNED_INT, 0);
+				}
+			}
+		}
+		glBindVertexArray(0);
+	}
+
+	/**
+	 * Frustum culling: marks each mesh instance whose bounding box is inside the camera's view.
+	 * Skinned meshes are always drawn, since animation can move them outside their rest-pose bounds.
+	 */
+	private void updateVisibility(float[] view, float[] projection) {
+		int instances = modelMatrices.length;
+		if (visible == null || visible.length != meshes.size() * instances) {
+			visible = new boolean[meshes.size() * instances];
+		}
+		Matrix4f projView = new Matrix4f().set(projection).mul(new Matrix4f().set(view));
+		for (int m = 0; m < meshes.size(); m++) {
+			Mesh mesh = meshes.get(m);
+			Mat4[] matrices = meshMatrices.get(mesh);
+			for (int i = 0; i < instances; i++) {
+				if (mesh.getSkeleton() != null || mesh.getLocalMin() == null) {
+					visible[m * instances + i] = true;
+					continue;
+				}
+				cullingMatrix.set(projView).mul(cullingModel.set(matrices[i].toFa_()));
+				frustum.set(cullingMatrix, false);
+				visible[m * instances + i] = frustum.testAab(mesh.getLocalMin(), mesh.getLocalMax());
+			}
+		}
+	}
+
+	private boolean anyVisible(int from, int count) {
+		for (int i = from; i < from + count; i++) {
+			if (visible[i]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	protected void scale(float scale) {
