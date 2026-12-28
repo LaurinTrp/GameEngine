@@ -1,0 +1,6 @@
+/src/resources/models/forest/demo.dae filter=lfs diff=lfs merge=lfs -text
+/src/resources/models/forest/demo.obj filter=lfs diff=lfs merge=lfs -text
+/src/resources/models/forest/demo1.dae filter=lfs diff=lfs merge=lfs -text
+/src/resources/models/forest/forest.blend filter=lfs diff=lfs merge=lfs -text
+/src/resources/models/forest/forest.blend1 filter=lfs diff=lfs merge=lfs -text
+/src/resources/models/forest/forest.dae filter=lfs diff=lfs merge=lfs -text
